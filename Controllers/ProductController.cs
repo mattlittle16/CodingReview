@@ -5,6 +5,7 @@ using System.Text.Json;
 using CodingTest.Configuration;
 using CodingTest.Models;
 using CodingTest.Services;
+using CodingTest.Repositories;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 
@@ -27,49 +28,77 @@ public class ProductController : ControllerBase
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> Get()
     {
-        using (var client = new HttpClient())
-        {
-            try
-            {                
-                return Ok(ProductService.GetProducts(client, _settings));
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine(ex.InnerException != null ? ex.InnerException.ToString() : ex.Message);
-                throw ex;
-            }
+        Console.WriteLine("Getting products");
+        var client = new HttpClient();
+        try
+        {                
+            return Ok(ProductService.GetProducts(client, _settings));
         }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.InnerException != null ? ex.InnerException.ToString() : ex.Message);
+            throw ex;
+        }        
     }
 
     [HttpPut]
-    [Route("createproduct}")]
+    [Route("createproduct")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> CreateProuct(AddProductRequestModel requestModel)
     {
         var validatorResult = await _addProductValidator.ValidateAsync(requestModel);
-        if (!validatorResult.IsValid)
-        {
-            return BadRequest();
-        }
+        Console.WriteLine($"Creating product {requestModel}");
 
-        using (var client = new HttpClient())
-        {
-            try
-            {                
-                if (ProductService.CreateProduct(client, _settings, requestModel))
-                {
-                    return Ok();
-                }
-                else
-                {
-                    return BadRequest();
-                }
-            }
-            catch (Exception ex)
+        var client = new HttpClient();
+        try
+        {                
+            if (ProductService.CreateProduct(client, _settings, requestModel))
             {
-                Console.WriteLine(ex.InnerException != null ? ex.InnerException.ToString() : ex.Message);
-                throw ex;
+                return Ok();
             }
+            else
+            {
+                return BadRequest();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.InnerException != null ? ex.InnerException.ToString() : ex.Message);
+            throw ex;
+        }        
+    }
+
+    [HttpPut("{id}")]
+    public IActionResult UpdateProduct(Guid id, AddProductRequestModel requestModel)
+    {
+        var result = ProductRepository.Instance.UpdateProduct(id, requestModel);
+        
+        if (result == "Success")
+        {
+            return Ok("Product updated successfully");
+        }
+        else
+        {
+            return BadRequest(result); 
+        }
+    }
+
+    [HttpGet("delete/{id}")]
+    public IActionResult DeleteProduct(Guid id)
+    {
+        var result = ProductRepository.Instance.DeleteProduct(id);
+        
+        if (result == 1)
+        {
+            return Ok("Product deleted successfully");
+        }
+        else if (result == -1)
+        {
+            return Ok("Product not found");
+        }
+        else
+        {
+            return Ok("Unknown error occurred");
         }
     }
 }
