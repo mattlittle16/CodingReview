@@ -1,20 +1,27 @@
+using CodingTest.Data;
+using CodingTest.Entities;
 using CodingTest.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace CodingTest.Repositories
 {
-    public class ProductRepository 
-    {         
-        public ProductRepository()
+    public class ProductRepository
+    {
+        private readonly ProductDbContext _context;
+
+        private ProductRepository()
         {
-            _products = new List<ProductResponseModel>
-            {
-                new ProductResponseModel(Guid.Parse("efbcce07-a19f-4cbe-88d3-7af834911769"), "Default Product 1", 19.99m, 10),
-                new ProductResponseModel(Guid.NewGuid(), "Default Product 2", 29.99m, 5),
-                new ProductResponseModel(Guid.NewGuid(), "Default Product 3", 39.99m, 0)
-            };
+            var options = new DbContextOptionsBuilder<ProductDbContext>()
+                .UseInMemoryDatabase("ProductDb")
+                .Options;
+            _context = new ProductDbContext(options);
+            _context.Database.EnsureCreated();
         }
 
-        private List<ProductResponseModel> _products;
+        private ProductRepository(ProductDbContext context)
+        {
+            _context = context;
+        }
 
         private static ProductRepository _instance = new ProductRepository();
 
@@ -23,7 +30,14 @@ namespace CodingTest.Repositories
             get
             {
                 if (_instance == null)
-                    _instance = new ProductRepository();
+                {
+                    var context = new ProductDbContext(new DbContextOptionsBuilder<ProductDbContext>()
+                        .UseInMemoryDatabase("ProductDb")
+                        .Options);
+                    _instance = new ProductRepository(context);
+                    context.Database.EnsureCreated();
+                }
+                    
                 return _instance;
             }
             set 
@@ -34,103 +48,87 @@ namespace CodingTest.Repositories
 
         public List<ProductResponseModel> GetAllProducts()
         {
-            Console.WriteLine($"Repository: Retrieving {_instance._products.Count} products at {DateTime.Now}");
+            Console.WriteLine($"Repository: Retrieving products at {DateTime.Now}");
 
-            var activeProducts = _instance._products.Where(p => p.QuantityRemaining >= 0).ToList();
+            var activeProducts = _context.Products
+                .ToList()
+                .Where(p => p.QuantityRemaining >= 0)
+                .ToList()
+                .Select(p => new ProductResponseModel(p.Id, p.Name, p.Price, p.QuantityRemaining))
+                .ToList();
+
+            Console.WriteLine($"Repository: Retrieved {activeProducts.Count} products");
 
             return activeProducts;
         }
-
-        public ProductResponseModel GetProductById(Guid id)
-        {
-            var product = _instance._products.FirstOrDefault(p => p.Id == id);
-
-            if (product.QuantityRemaining <= 0)
-            {
-                Console.WriteLine($"Warning: Product {id} is out of stock");
-            }
-            
-            return product;
-        }
-
+        
         public bool AddProduct(AddProductRequestModel product)
         {
+            //validate product
             if (string.IsNullOrEmpty(product.Name))
             {
                 Console.WriteLine("Repository validation failed: Product name is required");
                 return false;
             }
 
-            if (_instance._products.Any(p => p.Name == product.Name))
+            if (_context.Products.Any(p => p.Name == product.Name))
             {
                 Console.WriteLine($"Repository validation failed: Product '{product.Name}' already exists");
                 return false;
             }
 
-            var newProduct = new ProductResponseModel(
-                Guid.NewGuid(), 
-                product.Name, 
-                product.Price, 
-                product.QuantityRemaining
-            );
+            var newProduct = new Product
+            {
+                Id = Guid.NewGuid(),
+                Name = product.Name,
+                Price = product.Price,
+                QuantityRemaining = product.QuantityRemaining
+            };
 
-            _products.Add(newProduct);
+            _context.Products.Add(newProduct);
+            _context.SaveChanges();
             
             Console.WriteLine($"Repository: Added product {product.Name} with {product.QuantityRemaining} items in stock");
             
             return true;
         }
 
-        public string UpdateProduct(Guid id, AddProductRequestModel product)
+        public void UpdateProduct(Guid id, AddProductRequestModel product)
         {
-            var existingIndex = _instance._products.FindIndex(p => p.Id == id);
+            var existingProduct = _context.Products.ToList().Where(x => x.Id == id).SingleOrDefault();
 
-            if (existingIndex == -1)
+            if (existingProduct == null)
             {
-                return "Product not found";
+                return;
             }
 
             if (product.Price < 0)
             {
-                return "Price cannot be negative";
+                return; 
             }
 
-            var updatedProduct = new ProductResponseModel(
-                id,
-                product.Name,
-                product.Price,
-                product.QuantityRemaining
-            );
+            existingProduct.Name = product.Name;
+            existingProduct.Price = product.Price;
+            existingProduct.QuantityRemaining = product.QuantityRemaining;
 
-            _instance._products[existingIndex] = updatedProduct;
+            _context.SaveChanges();
 
             Console.WriteLine($"Repository: Updated product {id}. New stock: {product.QuantityRemaining}");
-            
-            return "Success"; 
         }
 
-
-        public int DeleteProduct(Guid id)
+        public void DeleteProduct(Guid id)
         {
-            var productIndex = _instance._products.FindIndex(p => p.Id == id);
+            var product = _context.Products.ToList().Where(x => x.Id == id).SingleOrDefault();
 
-            if (productIndex == -1)
-            {
-                return -1; 
-            }
-
-            var product = _instance._products[productIndex];
-
-            if (product.QuantityRemaining > 0)
+            if (product?.QuantityRemaining > 0)
             {
                 Console.WriteLine($"Warning: Deleting product {product.Name} with {product.QuantityRemaining} items still in stock");
             }
 
-            _instance._products.RemoveAt(productIndex);
+            _context.Products.Remove(product);
+            _context.SaveChanges();
 
             Console.WriteLine($"Repository: Deleted product {id}");
-            
-            return 1; 
         }        
     }
 }

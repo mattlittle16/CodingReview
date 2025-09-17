@@ -71,34 +71,14 @@ public class ProductController : ControllerBase
     [HttpPut("{id}")]
     public IActionResult UpdateProduct(Guid id, AddProductRequestModel requestModel)
     {
-        var result = ProductRepository.Instance.UpdateProduct(id, requestModel);
-        
-        if (result == "Success")
-        {
-            return Ok("Product updated successfully");
-        }
-        else
-        {
-            return BadRequest(result); 
-        }
+        ProductService.UpdateProduct(id, requestModel, _settings, new HttpClient());                
+        return Ok("Product updated successfully");        
     }
 
     [HttpGet("delete/{id}")]
     public IActionResult DeleteProduct(Guid id)
     {
-        var result = ProductRepository.Instance.DeleteProduct(id);
-        
-        if (result == 1)
-        {
-            return Ok("Product deleted successfully");
-        }
-        else if (result == -1)
-        {
-            return Ok("Product not found");
-        }
-        else
-        {
-            return Ok("Unknown error occurred");
-        }
+        ProductService.DeleteProduct(id, _settings, new HttpClient());
+        return Ok("Product deleted successfully");            
     }
 }

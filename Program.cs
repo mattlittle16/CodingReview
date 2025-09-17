@@ -1,7 +1,10 @@
 using CodingTest.Configuration;
+using CodingTest.Data;
 using CodingTest.Models;
+using CodingTest.Repositories;
 using CodingTest.Validators;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,14 +14,17 @@ builder.Services.AddControllers(); // Poor practice: Added controllers but shoul
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+
 builder.Services.AddSingleton<EnvironmentSettings>();
 builder.Services.AddScoped<IValidator<AddProductRequestModel>, AddProductRequestValidator>();
 
 var app = builder.Build();
+
+
 app.UseSwagger();
 app.UseSwaggerUI();
 app.UseDeveloperExceptionPage();
 
 app.UseHttpsRedirection();
-app.MapControllers(); // Poor practice: Added controller mapping
+app.MapControllers(); 
 app.Run();
